@@ -55,7 +55,7 @@ Run these from the repository folder; give other folders as absolute or `~` path
 
 On every refresh (every 10 seconds by default, `npm run plugin:install -- --every 30s` to change it; SwiftBar's own "Refresh" item at any time):
 
-- the repository's AlignFirst registry, `.local-wt/workspace-registry/`: worktrees, ports, live dev servers (`· dev`);
+- the repository's AlignFirst registry, `.data/workspace-registry/` (or the legacy `.local-wt/`): worktrees, ports, live dev servers (`· dev`);
 - `git worktree list`: branches, and worktrees without AlignFirst ports ("no ports yet");
 - `<main worktree>/.local/workspace-bar.json`: the endpoints to show;
 - `lsof`: listening ports, for the dots. The worktree's dot is 🟢 when everything listens, 🟠 when some do, 🔴 when none do.

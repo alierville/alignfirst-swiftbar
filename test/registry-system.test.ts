@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
-import { parseDevServers, parseWorkspaces } from "../src/registry.ts";
+import { parseDevServers, parseWorkspaces, registryDir } from "../src/registry.ts";
 import { parseLsof, parseWorktreeList } from "../src/system.ts";
 
 test("workspaces v4 are read, other versions fail closed", () => {
@@ -16,6 +19,21 @@ test("workspaces v4 are read, other versions fail closed", () => {
   ]);
   assert.throws(() => parseWorkspaces({ version: 5, workspaces: {} }), /v5/);
   assert.throws(() => parseWorkspaces([]), /unsupported registry format/);
+});
+
+test("the registry lives in .data, .local-wt only for a clone not yet upgraded", () => {
+  const main = mkdtempSync(join(tmpdir(), "workspace-bar-"));
+  try {
+    const current = join(main, ".data", "workspace-registry");
+    const legacy = join(main, ".local-wt", "workspace-registry");
+    assert.equal(registryDir(main), current);
+    mkdirSync(legacy, { recursive: true });
+    assert.equal(registryDir(main), legacy);
+    mkdirSync(current, { recursive: true });
+    assert.equal(registryDir(main), current);
+  } finally {
+    rmSync(main, { recursive: true, force: true });
+  }
 });
 
 test("a dev-server counts when one of its processes is alive", () => {

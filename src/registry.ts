@@ -1,9 +1,9 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 // Read-only access to the AlignFirst workspace registry of a project, in project storage mode:
-// <main worktree>/.local-wt/workspace-registry. Only the formats below are accepted; anything else
-// fails closed instead of being guessed.
+// <main worktree>/.data/workspace-registry, or the legacy .local-wt of a clone not yet upgraded.
+// Only the formats below are accepted; anything else fails closed instead of being guessed.
 
 const SUPPORTED_WORKSPACES_VERSION = 4;
 const SUPPORTED_DEV_SERVERS_VERSION = 1;
@@ -23,8 +23,15 @@ export interface Registry {
 
 export class RegistryError extends Error {}
 
+const RUNTIME_DIR = ".data";
+const LEGACY_RUNTIME_DIR = ".local-wt";
+const REGISTRY_SUBDIR = "workspace-registry";
+
+/** Same rule as AlignFirst: legacy only when `.local-wt` holds a registry and `.data` does not. */
 export function registryDir(mainWorktree: string): string {
-  return join(mainWorktree, ".local-wt", "workspace-registry");
+  const current = join(mainWorktree, RUNTIME_DIR, REGISTRY_SUBDIR);
+  const legacy = join(mainWorktree, LEGACY_RUNTIME_DIR, REGISTRY_SUBDIR);
+  return existsSync(legacy) && !existsSync(current) ? legacy : current;
 }
 
 function readJson(path: string): unknown {
