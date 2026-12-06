@@ -23,7 +23,7 @@
   "devDependencies": {
     "@biomejs/biome": "2.6.8",
     "@types/node": "24.10.1",
-    "alignfirst": "0.18.0",
+    "alignfirst": "0.25.0",
     "typescript": "5.9.3"
   },
   "license": "MIT"

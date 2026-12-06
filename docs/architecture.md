@@ -17,7 +17,7 @@ A CLI (`src/cli.ts`) that SwiftBar calls every N seconds to print a menu, and ca
 | --- | --- |
 | `cli.ts` | Commands (`add`, `remove`, `list`, `init`, `check`, `json`, `swiftbar`, `open`, `install`). Only file with side effects on the user's setup. |
 | `store.ts` | Followed projects: `~/.config/workspace-bar/projects.json` (`WORKSPACE_BAR_HOME` overrides). Atomic write. |
-| `registry.ts` | Read-only parser of the AlignFirst registry, `<main>/.local-wt/workspace-registry/` (`workspaces.json` v4, `dev-servers.json` v1). |
+| `registry.ts` | Read-only parser of the AlignFirst registry, `<main>/.data/workspace-registry/`, or `.local-wt/` in a clone not yet upgraded (`workspaces.json` v4, `dev-servers.json` v1). |
 | `system.ts` | External programs by absolute path (`git`, `lsof`, `open`, `pbcopy`, `osascript`) and parsers of their output. |
 | `project-config.ts` | Loads and validates `<main>/.local/workspace-bar.json`, expands `${ports.x}`, `${worktree}`, `${branch}`, turns entries into `Endpoint`s. |
 | `collect.ts` | Merges store + registry + `git worktree list` + project file into a `Project`; `toPublic` strips actions. |
