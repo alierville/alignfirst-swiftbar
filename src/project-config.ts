@@ -9,10 +9,26 @@ export const PROJECT_FILE = join(".local", "workspace-bar.json");
 export class ProjectFileError extends Error {}
 
 /** A `${ports.x}` or `port` the worktree does not have. */
-export class MissingPortError extends ProjectFileError {}
+export class MissingPortError extends ProjectFileError {
+  readonly port: string;
+  constructor(port: string, message: string) {
+    super(message);
+    this.port = port;
+  }
+}
 
 /** Shown on an entry while its worktree has no AlignFirst ports yet. */
 export const PORT_NOT_ALLOCATED = "port not allocated";
+
+/** Shown on an entry whose port another worktree has: this one gets it later (merge, dev setup). */
+export function portNotHere(port: string): string {
+  return `no ${port} port in this worktree`;
+}
+
+/** Shown on an entry whose port no worktree has: most likely a typo in the project file. */
+export function portUnknown(port: string): string {
+  return `unknown port ${port}`;
+}
 
 /** What a worktree offers to templates. */
 export interface TemplateContext {
@@ -132,9 +148,10 @@ export function renderTemplate(text: string, context: TemplateContext): string {
       return context.branch;
     }
     if (key.startsWith("ports.")) {
-      const port = context.ports[key.slice("ports.".length)];
+      const name = key.slice("ports.".length);
+      const port = context.ports[name];
       if (port === undefined)
-        throw new MissingPortError(`\${${key}}: unknown port for this worktree`);
+        throw new MissingPortError(name, `\${${key}}: unknown port for this worktree`);
       return String(port);
     }
     throw new ProjectFileError(`\${${key}}: unknown variable (ports.<name>, worktree, branch)`);
@@ -175,11 +192,16 @@ function entryAction(entry: EntryDeclaration, context: TemplateContext): Action 
 }
 
 /**
- * The endpoints a project file declares, resolved for one worktree. While the worktree has no
- * AlignFirst ports (`alignfirst dev setup` not run yet), entries that need one are unavailable
- * instead of failing; once it has ports, a missing one is a mistake in the project file.
+ * The endpoints a project file declares, resolved for one worktree. An entry whose port the
+ * worktree lacks is unavailable, never an error: the file is shared by worktrees of different
+ * ages. `knownPorts` holds the port names of every worktree of the repository: a port none of
+ * them has is reported as unknown (`missingPort.elsewhere` false), most likely a typo.
  */
-export function resolveEndpoints(config: ProjectConfig, context: TemplateContext): Endpoint[] {
+export function resolveEndpoints(
+  config: ProjectConfig,
+  context: TemplateContext,
+  knownPorts: ReadonlySet<string> = new Set(Object.keys(context.ports)),
+): Endpoint[] {
   const ids = new Set<string>();
   const allocated = Object.keys(context.ports).length > 0;
   return config.endpoints.map((entry) => {
@@ -187,13 +209,15 @@ export function resolveEndpoints(config: ProjectConfig, context: TemplateContext
     try {
       return resolveEntry(entry, id, context);
     } catch (error) {
-      if (allocated || !(error instanceof MissingPortError)) throw error;
+      if (!(error instanceof MissingPortError)) throw error;
+      const endpoint: Endpoint = { id, label: entry.label, kind: "action", action: null };
+      // Before `alignfirst dev setup`, nothing can be said about the port.
+      if (!allocated) return { ...endpoint, unavailable: PORT_NOT_ALLOCATED };
+      const elsewhere = knownPorts.has(error.port);
       return {
-        id,
-        label: entry.label,
-        kind: "action",
-        action: null,
-        unavailable: PORT_NOT_ALLOCATED,
+        ...endpoint,
+        unavailable: elsewhere ? portNotHere(error.port) : portUnknown(error.port),
+        missingPort: { name: error.port, elsewhere },
       };
     }
   });
@@ -214,7 +238,10 @@ function resolveEntry(entry: EntryDeclaration, id: string, context: TemplateCont
   else if (typeof entry.port === "string") {
     const port = context.ports[entry.port];
     if (port === undefined)
-      throw new MissingPortError(`"${entry.label}": unknown port ${entry.port} for this worktree`);
+      throw new MissingPortError(
+        entry.port,
+        `"${entry.label}": unknown port ${entry.port} for this worktree`,
+      );
     endpoint.port = port;
   }
   if (action.type === "copy") endpoint.secret = entry.secret ?? true;

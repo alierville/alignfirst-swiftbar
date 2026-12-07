@@ -14,6 +14,7 @@ import {
   renameSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -180,6 +181,35 @@ test("a click runs the declared action in its worktree", async () => {
     await new Promise((done) => setTimeout(done, 100));
   }
   assert.ok(existsSync(marker), "the click did not run");
+});
+
+test("an entry whose port no worktree has is greyed out, and check fails on it", () => {
+  const file = join(main, ".local", "workspace-bar.json");
+  const original = readFileSync(file, "utf8");
+  const config = JSON.parse(original);
+  config.endpoints.push({ label: "Mail", open: "http://localhost:${ports.mail}", port: "mail" });
+  writeFileSync(file, JSON.stringify(config));
+  try {
+    const featureTree = worktree(snapshot(), "feature");
+    assert.equal(featureTree.error, undefined);
+    const mail = featureTree.endpoints.find((endpoint) => endpoint.id === "mail");
+    assert.equal(mail?.unavailable, "unknown port mail");
+    assert.equal(featureTree.endpoints.find((endpoint) => endpoint.id === "web")?.listening, true);
+
+    const menu = workspaceBar("swiftbar");
+    assert.match(menu, /Mail {3}unknown port mail \| disabled=true/);
+    assert.doesNotMatch(menu, /color=red/);
+
+    const result = spawnSync(
+      process.execPath,
+      ["--disable-warning=ExperimentalWarning", CLI, "check", main],
+      { cwd: ROOT, env, encoding: "utf8", timeout: 30_000 },
+    );
+    assert.equal(result.status, 1);
+    assert.match(result.stdout, /error: "Mail": port mail unknown to every worktree/);
+  } finally {
+    writeFileSync(file, original);
+  }
 });
 
 test("a project file in a folder writable by others is refused", () => {

@@ -73,3 +73,28 @@ test("check fails on a project-file error", () => {
   assert.equal(report.ok, false);
   assert.match(report.text, /error: \.local\/workspace-bar\.json: unknown port/);
 });
+
+test("check warns on a port still to come and fails on a port no worktree has", () => {
+  const pending = structuredClone(project);
+  pending.worktrees[0].endpoints.push({
+    id: "mail",
+    label: "Mail",
+    kind: "action",
+    unavailable: "no mail port in this worktree",
+    missingPort: { name: "mail", elsewhere: true },
+  });
+  const warned = renderCheck(pending, "/p/.local/workspace-bar.json");
+  assert.equal(warned.ok, true);
+  assert.match(warned.text, /\n {2}warning: "Mail": port mail not in this worktree yet/);
+  assert.match(warned.text, /\n {2}Mail {6}no mail port in this worktree\n/);
+
+  const typo = structuredClone(pending);
+  typo.worktrees[0].endpoints[3] = {
+    ...typo.worktrees[0].endpoints[3],
+    unavailable: "unknown port mail",
+    missingPort: { name: "mail", elsewhere: false },
+  };
+  const failed = renderCheck(typo, "/p/.local/workspace-bar.json");
+  assert.equal(failed.ok, false);
+  assert.match(failed.text, /\n {2}error: "Mail": port mail unknown to every worktree/);
+});

@@ -22,6 +22,15 @@ function worktreeLines(worktree: PublicWorktree): string[] {
   const lines = [tags.length > 0 ? `${head}  (${tags.join(", ")})` : head];
   if (!worktree.prepared) lines.push("  no ports yet (npx alignfirst dev setup)");
   if (worktree.error) lines.push(`  error: ${worktree.error}`);
+  for (const endpoint of worktree.endpoints) {
+    const missing = endpoint.missingPort;
+    if (!missing) continue;
+    lines.push(
+      missing.elsewhere
+        ? `  warning: "${endpoint.label}": port ${missing.name} not in this worktree yet (merge, then npx alignfirst dev setup)`
+        : `  error: "${endpoint.label}": port ${missing.name} unknown to every worktree (typo in the project file?)`,
+    );
+  }
   const width = Math.max(0, ...worktree.endpoints.map((endpoint) => endpoint.label.length));
   for (const endpoint of worktree.endpoints) {
     lines.push(`  ${endpoint.label.padEnd(width)}  ${endpointDetail(endpoint)}`);
@@ -40,6 +49,12 @@ export function renderCheck(
   );
   if (project.error) lines.push(`error: ${project.error}`);
   for (const worktree of project.worktrees) lines.push("", ...worktreeLines(worktree));
-  const ok = !project.error && project.worktrees.every((worktree) => !worktree.error);
+  const ok =
+    !project.error &&
+    project.worktrees.every(
+      (worktree) =>
+        !worktree.error &&
+        worktree.endpoints.every((endpoint) => endpoint.missingPort?.elsewhere !== false),
+    );
   return { text: `${lines.join("\n")}\n`, ok };
 }

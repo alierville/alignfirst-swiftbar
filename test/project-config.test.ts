@@ -117,14 +117,38 @@ test("before AlignFirst allocates ports, entries that need one are unavailable",
       ["terminal", "terminal", undefined],
     ],
   );
-  // Once the worktree has ports, a missing one is a mistake in the project file.
+});
+
+test("once the worktree has ports, a missing one greys its entry out, never fails the file", () => {
+  // The project file is shared: a newer branch declares a port older worktrees do not have yet.
+  const config = checkConfig({
+    endpoints: [
+      { label: "Mail", open: "http://localhost:${ports.mail}", port: "mail" },
+      { label: "Typo", open: "https://example.com", port: "consol" },
+      { label: "Console", open: "http://localhost:${ports.console}" },
+    ],
+  });
+  const known = new Set([...Object.keys(context.ports), "mail"]);
+  const endpoints = resolveEndpoints(config, context, known);
+  assert.deepEqual(
+    endpoints.map((endpoint) => [
+      endpoint.id,
+      endpoint.action?.type ?? null,
+      endpoint.unavailable,
+      endpoint.missingPort,
+    ]),
+    [
+      ["mail", null, "no mail port in this worktree", { name: "mail", elsewhere: true }],
+      ["typo", null, "unknown port consol", { name: "consol", elsewhere: false }],
+      ["console", "open", undefined, undefined],
+    ],
+  );
+  // Without the other worktrees' ports, only this worktree's are known.
+  assert.equal(resolveEndpoints(config, context)[0].unavailable, "unknown port mail");
+  // Other mistakes still fail the file.
   assert.throws(
-    () =>
-      resolveEndpoints(
-        checkConfig({ endpoints: [{ label: "X", open: "${ports.nope}" }] }),
-        context,
-      ),
-    /unknown port/,
+    () => resolveEndpoints(checkConfig({ endpoints: [{ label: "X", open: "${nope}" }] }), context),
+    /unknown variable/,
   );
 });
 
@@ -158,13 +182,12 @@ test("the file shape is checked strictly", () => {
     () => checkConfig({ endpoints: [{ label: "x", copy: "a", shell: "rm" }] }),
     /unknown key shell/,
   );
-  assert.throws(
-    () =>
-      resolveEndpoints(
-        checkConfig({ endpoints: [{ label: "x", copy: "a", port: "nope" }] }),
-        context,
-      ),
-    /port nope/,
+  assert.equal(
+    resolveEndpoints(
+      checkConfig({ endpoints: [{ label: "x", copy: "a", port: "nope" }] }),
+      context,
+    )[0].unavailable,
+    "unknown port nope",
   );
 });
 
