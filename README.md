@@ -46,7 +46,7 @@ Run these from the repository folder; give other folders as absolute or `~` path
 | `remove <key\|folder>` | stops following it |
 | `list` | followed repositories |
 | `init <folder>` | creates `.local/workspace-bar.json` with one entry per AlignFirst port, plus Terminal, Claude Code and Finder |
-| `check <folder>` | prints the menu each worktree gets and the project-file errors; exits 1 on an error. Works on any repository, followed or not |
+| `check <folder>` | prints the menu each worktree gets, the project-file errors and the ports a worktree does not have yet; exits 1 on an error, including a port no worktree has. Works on any repository, followed or not |
 | `json` | full state as JSON, without any secret |
 | `swiftbar` | menu in SwiftBar format |
 | `open <project> <worktree> <id>` | a click's action |
@@ -117,7 +117,11 @@ An entry has a `label` and exactly one action:
 
 `port` (an AlignFirst port name or a number) picks the port watched by the dot; otherwise it is deduced from a local URL. Unknown keys are refused.
 
-Until AlignFirst allocates the worktree's ports (`npx alignfirst dev setup` not run yet), entries that use one are greyed out, "port not allocated"; the others stay clickable. Once ports are allocated, an unknown port is a project-file error, shown in the menu.
+An entry whose port the worktree does not have is greyed out and not clickable; the others stay clickable. The file is shared by every worktree, so a branch may declare a port that older worktrees only get after the merge and a new `npx alignfirst dev setup`. The mention says why:
+
+- "port not allocated": the worktree has no AlignFirst ports yet (`npx alignfirst dev setup` not run);
+- "no `<name>` port in this worktree": another worktree of the repository has it; `check` prints a warning;
+- "unknown port `<name>`": no worktree has it, most likely a typo; `check` reports an error.
 
 ## Security
 

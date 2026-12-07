@@ -26,6 +26,13 @@ export interface Endpoint {
   action: Action | null;
   /** Why the endpoint cannot be used yet (e.g. its port is not allocated): shown greyed out. */
   unavailable?: string;
+  /** The port this worktree lacks, once it has ports; `elsewhere` when another worktree has it. */
+  missingPort?: MissingPort;
+}
+
+export interface MissingPort {
+  name: string;
+  elsewhere: boolean;
 }
 
 export interface PublicEndpoint {
@@ -37,6 +44,7 @@ export interface PublicEndpoint {
   listening?: boolean;
   secret?: boolean;
   unavailable?: string;
+  missingPort?: MissingPort;
 }
 
 export type WorktreeStatus = "up" | "partial" | "down" | "unknown";

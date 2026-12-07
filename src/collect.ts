@@ -60,15 +60,16 @@ export function toPublic(project: Project, listening: Map<number, string> | null
 function buildEndpoints(
   config: ProjectConfig | null,
   worktree: Omit<Worktree, "endpoints">,
+  knownPorts: ReadonlySet<string>,
 ): Pick<Worktree, "endpoints" | "error"> {
   if (!config) return { endpoints: portEndpoints(worktree.ports) };
   try {
     return {
-      endpoints: resolveEndpoints(config, {
-        ports: worktree.ports,
-        worktree: worktree.path,
-        branch: worktree.branch,
-      }),
+      endpoints: resolveEndpoints(
+        config,
+        { ports: worktree.ports, worktree: worktree.path, branch: worktree.branch },
+        knownPorts,
+      ),
     };
   } catch (error) {
     return {
@@ -96,6 +97,10 @@ export function collectProject(entry: ProjectEntry): Project {
   try {
     const registry = readRegistry(entry.path);
     const byPath = new Map(registry.workspaces.map((workspace) => [workspace.worktree, workspace]));
+    // Port names of every worktree, orphans included: tells a port still to come from a typo.
+    const knownPorts = new Set(
+      registry.workspaces.flatMap((workspace) => Object.keys(workspace.ports)),
+    );
     const keys = new Set<string>();
     const git = gitWorktrees(entry.path);
     const paths = [...new Set([...git.map((tree) => tree.path), ...byPath.keys()])];
@@ -119,7 +124,7 @@ export function collectProject(entry: ProjectEntry): Project {
         });
         continue;
       }
-      project.worktrees.push({ ...base, ...buildEndpoints(config, base) });
+      project.worktrees.push({ ...base, ...buildEndpoints(config, base, knownPorts) });
     }
   } catch (error) {
     project.error = message(error);

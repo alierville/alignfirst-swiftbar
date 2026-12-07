@@ -71,6 +71,21 @@ test("an unavailable endpoint is greyed out, without a click", () => {
   );
 });
 
+test("an entry whose port the worktree lacks is greyed out, the others stay clickable", () => {
+  const behind = structuredClone(project);
+  behind.worktrees[0].endpoints.push({
+    id: "mail",
+    label: "Mail",
+    kind: "action",
+    unavailable: "no mail port in this worktree",
+    missingPort: { name: "mail", elsewhere: true },
+  });
+  const menu = renderSwiftBar([behind], "/plugin");
+  assert.match(menu, /\n----Mail {3}no mail port in this worktree \| disabled=true\n/);
+  assert.doesNotMatch(menu, /color=red/);
+  assert.match(menu, /param1=open param2=\S+ param3=\S+ param4=\S+/);
+});
+
 test("labels cannot inject SwiftBar parameters or lines", () => {
   assert.equal(menuText("--evil | bash=/bin/sh\nnext"), "evil ¦ bash=/bin/sh next");
 });
